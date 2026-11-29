@@ -248,7 +248,7 @@
                     </div>
                     <div>
                         <h4 class="font-black text-sm text-gray-900 dark:text-white">خدمة 24 ساعة</h4>
-                        <p class="text-xs text-gray-500 dark:text-gray-400">مفتوحين ليل ونهار طوال أيام الأسبوع</p>
+                        <p class="text-xs text-gray-500 dark:text-gray-400">شغالين ليل ونهار طوال أيام الأسبوع</p>
                     </div>
                 </div>
 
@@ -313,6 +313,18 @@
                         عرض التفاصيل <i class="fa-solid fa-arrow-left"></i>
                     </span>
                 </div>
+            </div>
+
+            <!-- رأي العملاء على خرائط جوجل -->
+            <div class="mt-10 rounded-3xl bg-white dark:bg-darkMode-card border border-amberGold-500/30 dark:border-gray-800 shadow-md p-6 sm:p-8">
+                <h3 class="text-xl font-black text-gray-900 dark:text-white mb-1">⭐ قولنا رأيك في المطعم</h3>
+                <p class="text-sm text-gray-600 dark:text-gray-400 mb-4">اكتب رأيك واضغط الزرار: هننسخه لك ونفتح خرايط جوجل، اختار النجوم والصق رأيك وانشره.</p>
+                <textarea id="review-text" rows="4" maxlength="1000" aria-label="رأيك عن المطعم" placeholder="اكتب رأيك هنا..." class="w-full px-3.5 py-3 rounded-2xl bg-cream-bg dark:bg-gray-900 border border-gray-300 dark:border-gray-700 text-sm focus:border-royal-700 outline-none mb-3"></textarea>
+                <button type="button" onclick="sendReview()" class="w-full py-3.5 px-4 rounded-2xl bg-royal-700 hover:bg-royal-800 text-white font-black text-sm shadow-lg flex items-center justify-center gap-2 transition">
+                    <i class="fa-brands fa-google"></i> <span>انشر رأيك على خرايط جوجل</span>
+                </button>
+                <p id="review-help" class="hidden text-xs font-bold text-center text-emerald-700 dark:text-emerald-400 mt-3"></p>
+                <a href="https://search.google.com/local/writereview?placeid=ChIJLbRAkiHxVxQR8L7iXW8yerY" target="_blank" rel="noopener noreferrer" class="block text-center text-xs font-bold underline text-gray-500 mt-3">لو الصفحة مفتحتش اضغط هنا</a>
             </div>
         </section>
 
@@ -711,6 +723,41 @@
                     <i class="fa-solid fa-phone text-amberGold-400"></i> 01093292118
                 </a>
                 <span class="text-red-200/80">© جميع الحقوق محفوظة لمطعم أولاد البلد</span>
+            </div>
+        </div>
+
+        <!-- توقيع المصمم -->
+        <style>
+            #designer-credit{position:relative;max-width:360px;margin:34px auto 70px;padding:3px;border-radius:26px;overflow:hidden;isolation:isolate;animation:dc-float 4s ease-in-out infinite}
+            #designer-credit::before{content:"";position:absolute;top:50%;left:50%;width:600px;height:600px;margin:-300px 0 0 -300px;background:conic-gradient(#FBBF24,#7F1D1D 25%,#34D399 50%,#7F1D1D 75%,#FBBF24);animation:dc-spin 4s linear infinite;z-index:-1}
+            .dc-inner{position:relative;overflow:hidden;border-radius:23px;padding:22px 16px 20px;text-align:center;background:linear-gradient(150deg,#1F0A0A,#450A0A 55%,#1F0A0A)}
+            .dc-inner::after{content:"";position:absolute;top:0;bottom:0;left:-60%;width:40%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.14),transparent);transform:skewX(-20deg);animation:dc-shine 3.5s ease-in-out infinite;pointer-events:none}
+            .dc-tag{display:inline-block;font-size:11px;font-weight:800;color:#FEF3C7;padding:4px 14px;border-radius:99px;border:1px solid rgba(251,191,36,.45);margin-bottom:10px}
+            .dc-name{font-size:22px;font-weight:900;background:linear-gradient(90deg,#FBBF24,#FFF7D6,#F59E0B,#FBBF24);background-size:300% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:dc-text 5s linear infinite}
+            .dc-sub{font-size:13px;font-weight:700;color:#fff;margin:8px 0 16px}
+            .dc-actions{display:flex;justify-content:center;gap:14px}
+            .dc-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-width:120px;padding:11px 18px;border-radius:99px;font-size:14px;font-weight:900;text-decoration:none;transition:transform .2s}
+            .dc-btn:hover,.dc-btn:active{transform:scale(1.07)}
+            .dc-wa{background:#059669;color:#fff;animation:dc-pulse 1.8s infinite}
+            .dc-call{background:#F59E0B;color:#111827}
+            .dc-call i{animation:dc-ring 2s infinite}
+            @keyframes dc-spin{to{transform:rotate(360deg)}}
+            @keyframes dc-float{50%{transform:translateY(-8px)}}
+            @keyframes dc-shine{60%,100%{left:140%}}
+            @keyframes dc-text{to{background-position:-300% 0}}
+            @keyframes dc-pulse{0%{box-shadow:0 0 0 0 rgba(16,185,129,.75)}70%,100%{box-shadow:0 0 0 14px rgba(16,185,129,0)}}
+            @keyframes dc-ring{0%,40%,100%{transform:rotate(0)}5%,15%,25%{transform:rotate(-20deg)}10%,20%,30%{transform:rotate(20deg)}}
+            @media (prefers-reduced-motion:reduce){#designer-credit,#designer-credit *,#designer-credit::before,#designer-credit *::after{animation:none!important}}
+        </style>
+        <div id="designer-credit">
+            <div class="dc-inner">
+                <div class="dc-tag">✨ تصميم وتطوير</div>
+                <div class="dc-name" dir="ltr">Eng. Mahmoud Gahlan</div>
+                <div class="dc-sub">عايز موقع لمشروعك؟ تواصل معايا 🚀</div>
+                <div class="dc-actions">
+                    <a class="dc-btn dc-wa" href="https://wa.me/201211951696?text=%D8%B4%D9%88%D9%81%D8%AA%20%D9%85%D9%88%D9%82%D8%B9%20%D8%A3%D9%88%D9%84%D8%A7%D8%AF%20%D8%A7%D9%84%D8%A8%D9%84%D8%AF%20%D9%88%D8%B9%D8%A7%D9%8A%D8%B2%20%D8%A3%D8%B9%D9%85%D9%84%20%D9%85%D9%88%D9%82%D8%B9" target="_blank" rel="noopener noreferrer"><i class="fa-brands fa-whatsapp" style="font-size:18px"></i> واتساب</a>
+                    <a class="dc-btn dc-call" href="tel:01211951696"><i class="fa-solid fa-phone"></i> اتصال</a>
+                </div>
             </div>
         </div>
     </footer>
@@ -1582,6 +1629,30 @@ ${itemsText}
         function resetDefaultMenu() {
             if (!confirm('هيتم استبدال المنيو الحالي بالقائمة الافتراضية. متأكد؟')) return;
             commitMenu(cleanItems(DEFAULT_MENU), '🔄 تم استعادة القائمة الافتراضية بنجاح');
+        }
+
+        // نسخ رأي العميل وفتح صفحة التقييم على جوجل
+        function sendReview() {
+            const field = document.getElementById('review-text');
+            const text = field.value.trim();
+            if (!text) {
+                showToast('⚠️ اكتب رأيك الأول');
+                field.focus();
+                return;
+            }
+            field.select();
+            let copied = false;
+            try { copied = document.execCommand('copy'); } catch (e) {}
+            field.blur();
+            const help = document.getElementById('review-help');
+            help.textContent = copied
+                ? '✅ رأيك اتنسخ. في جوجل اختار النجوم، دوس مطولاً في خانة الكتابة واختار "لصق"، ثم انشر.'
+                : 'انسخ رأيك من الخانة، وبعدين الصقه في صفحة جوجل.';
+            help.classList.remove('hidden');
+            const url = 'https://search.google.com/local/writereview?placeid=ChIJLbRAkiHxVxQR8L7iXW8yerY';
+            const popup = window.open(url, '_blank');
+            if (popup) popup.opener = null;
+            else window.location.assign(url);
         }
 
         // أدوات مساعدة
