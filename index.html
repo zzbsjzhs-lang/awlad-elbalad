@@ -130,7 +130,7 @@
 
     <!-- ==================== 1. شريط الإشعارات المتحرك ==================== -->
     <div class="bg-gradient-to-l from-royal-800 via-royal-700 to-royal-800 text-amber-100 text-xs sm:text-sm py-2 overflow-hidden relative z-50 shadow-sm border-b border-amberGold-500/30">
-        <div class="animate-marquee font-bold tracking-wide">
+        <div id="ticker" class="animate-marquee font-bold tracking-wide"><span id="ticker-offers"></span>
             🔥 توصيل سريع - اطلب الآن من أولاد البلد! &nbsp;&nbsp;✦&nbsp;&nbsp; 📍 مول المنير - حي المخابرات - مدينة بدر &nbsp;&nbsp;✦&nbsp;&nbsp; 📞 للطلبات السريعة: <a href="tel:01068471831" dir="ltr" class="underline">01068471831</a> <a href="https://wa.me/201068471831" target="_blank" rel="noopener noreferrer" aria-label="واتساب 01068471831" class="inline-block px-1 text-emerald-300"><i class="fa-brands fa-whatsapp"></i></a> - <a href="tel:01093292118" dir="ltr" class="underline">01093292118</a> <a href="https://wa.me/201093292118" target="_blank" rel="noopener noreferrer" aria-label="واتساب 01093292118" class="inline-block px-1 text-emerald-300"><i class="fa-brands fa-whatsapp"></i></a> &nbsp;&nbsp;✦&nbsp;&nbsp; 🥙 فول مدمس بالخلطات السرية وطعمية سخنة على مدار الساعة!
         </div>
     </div>
@@ -669,6 +669,17 @@
                 <div id="orders-list" class="space-y-3" style="max-height:32rem;overflow-y:auto"></div>
             </div>
 
+            <!-- الشريط العلوي والعروض -->
+            <div class="p-5 sm:p-6 rounded-3xl bg-white dark:bg-darkMode-card border border-amberGold-500/30 dark:border-gray-800 shadow-md mb-8">
+                <h4 class="font-black text-lg text-royal-700 dark:text-amberGold-400 mb-1"><i class="fa-solid fa-bullhorn"></i> عروض الشريط العلوي</h4>
+                <p class="text-xs text-gray-500 mb-3">اكتب كل عرض في سطر. العروض بتظهر في أول الشريط وبعدها العنوان وأرقام التليفون.</p>
+                <textarea id="ticker-input" rows="3" maxlength="400" placeholder="مثال: عرض الجمعة: 5 سندوتشات والسادس هدية" class="w-full px-3.5 py-2.5 rounded-xl bg-cream-bg dark:bg-gray-900 border border-gray-300 dark:border-gray-700 text-sm font-bold mb-3"></textarea>
+                <div class="flex flex-wrap gap-2">
+                    <button type="button" onclick="saveTicker()" class="px-5 py-2.5 rounded-xl bg-royal-700 hover:bg-royal-800 text-white font-black text-sm">نشر العروض</button>
+                    <button type="button" onclick="clearTicker()" class="px-5 py-2.5 rounded-xl bg-gray-300 dark:bg-gray-700 text-gray-800 dark:text-gray-200 font-bold text-sm">مسح العروض</button>
+                </div>
+            </div>
+
             <!-- حالة المطعم -->
             <div class="p-6 rounded-3xl bg-white dark:bg-darkMode-card border border-amberGold-500/30 dark:border-gray-800 shadow-md mb-8 text-center">
                 <h4 class="font-black text-lg mb-1">حالة المطعم: <span id="admin-store-state">مفتوح الآن</span></h4>
@@ -959,7 +970,11 @@
         let storeOpen = true;
         let menuItems = [];
         let cart = [];
-        let activeCategory = "الكل";
+        const POPULAR = 'الأكثر طلباً';
+        // الأصناف الافتراضية في "الأكثر طلباً" (الإدارة تقدر تغيرها بالنجمة)
+        const DEFAULT_POPULAR = [1002, 1006, 1008, 1018, 1029, 1038, 1049, 1050, 1053, 1072, 1078, 1079];
+        let activeCategory = POPULAR;
+        let tickerText = '';
         let selectedOptions = {};
         let isAdminAuthenticated = false;
         let currentSection = 'home';
@@ -984,6 +999,7 @@
                 .filter(i => i && Number.isSafeInteger(i.id) && typeof i.name === 'string' && Number(i.price) > 0)
                 .map(i => ({ id: i.id, name: i.name, category: String(i.category || ''), price: Number(i.price),
                     desc: String(i.desc || ''), emoji: String(i.emoji || '🥙'), available: i.available !== false,
+                    popular: typeof i.popular === 'boolean' ? i.popular : DEFAULT_POPULAR.includes(i.id),
                     options: (Array.isArray(i.options) ? i.options : [])
                         .filter(o => o && typeof o.label === 'string' && Number(o.price) > 0)
                         .map(o => ({ label: o.label, price: Number(o.price) })) }));
@@ -1074,7 +1090,9 @@
         }
 
         // يتم استدعاؤها من ملف cloud.js عند وصول المنيو من قاعدة البيانات
-        window.applyCloudMenu = function(items, fromServer, zones, open) {
+        window.applyCloudMenu = function(items, fromServer, zones, open, ticker) {
+            // لو مفيش عروض محفوظة الشريط بيفضل بالكلام الأساسي
+            if (fromServer || typeof ticker === 'string') applyTicker(typeof ticker === 'string' ? ticker : '');
             if (fromServer) menuSynced = true;
             if (typeof open === 'boolean') {
                 storeOpen = open;
@@ -1108,6 +1126,7 @@
             loadMenuFromStorage();
             storeOpen = readStore('awlad_elbalad_open_v1') !== 'false';
             renderStoreStatus();
+            applyTicker(readStore('awlad_elbalad_ticker_v1') || '');
             try {
                 const saved = JSON.parse(readStore('awlad_elbalad_zones_v1'));
                 if (Array.isArray(saved)) deliveryZones = cleanZones(saved);
@@ -1216,7 +1235,7 @@
         // عرض المنيو
         function renderCategoryTabs() {
             const container = document.getElementById('category-tabs');
-            container.innerHTML = CATEGORIES.map(cat => {
+            container.innerHTML = [POPULAR, ...CATEGORIES].map(cat => {
                 const isActive = cat === activeCategory;
                 return `
                     <button type="button" onclick="selectCategory('${cat}')"
@@ -1225,7 +1244,7 @@
                             ? 'bg-royal-700 text-white shadow-md shadow-royal-700/20'
                             : 'bg-white dark:bg-darkMode-card text-gray-700 dark:text-gray-300 border border-amberGold-500/25 dark:border-gray-800 hover:border-royal-700'
                         }">
-                        ${cat}
+                        ${cat === POPULAR ? '⭐ ' : ''}${cat}
                     </button>
                 `;
             }).join('');
@@ -1233,6 +1252,7 @@
 
         function selectCategory(cat) {
             activeCategory = cat;
+            document.getElementById('search-input').value = '';
             renderCategoryTabs();
             renderMenu();
         }
@@ -1255,17 +1275,74 @@
             renderMenu();
         }
 
+        // ==================== البحث الذكي ====================
+        // بيوحّد الحروف: ة/ه ، أ/إ/آ/ا ، ى/ي ، ؤ/و ، ئ/ي ، ومن غير تشكيل أو "ال"
+        function normalizeArabic(text) {
+            return String(text || '').toLowerCase()
+                .replace(/[\u064B-\u065F\u0670\u0640]/g, '')
+                .replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/[ىئ]/g, 'ي').replace(/ؤ/g, 'و')
+                .replace(/(.)\1{2,}/g, '$1');
+        }
+
+        // أسماء تانية لنفس الحاجة (مكتوبة بعد توحيد الحروف)
+        const SEARCH_SYNONYMS = {
+            'فلافل': 'طعميه', 'فلافيل': 'طعميه', 'تعميه': 'طعميه', 'بطاطا': 'بطاطس',
+            'ساندوتش': 'سندوتش', 'ساندويتش': 'سندوتش', 'سندويتش': 'سندوتش', 'سندويش': 'سندوتش', 'ساندوتشات': 'سندوتشات',
+            'ميكس': 'مكس', 'اوملت': 'اومليت', 'املت': 'اومليت', 'موتزاريلا': 'موزاريلا', 'موزريلا': 'موزاريلا',
+            'بيبسي': 'كانز', 'ميه': 'مياه', 'خبز': 'عيش'
+        };
+
+        function searchWords(text) {
+            return normalizeArabic(text).split(/[^\p{L}\p{N}]+/u).filter(Boolean)
+                .map(w => w.length > 3 && w.startsWith('ال') ? w.slice(2) : w)
+                .map(w => Object.prototype.hasOwnProperty.call(SEARCH_SYNONYMS, w) ? SEARCH_SYNONYMS[w] : w);
+        }
+
+        // غلطة حرف واحد: حرف زايد أو ناقص أو متبدل أو حرفين معكوسين
+        function oneTypo(a, b) {
+            if (a === b) return true;
+            if (Math.abs(a.length - b.length) > 1) return false;
+            let i = 0;
+            while (i < a.length && a[i] === b[i]) i++;
+            return a.slice(i + 1) === b.slice(i + 1) || a.slice(i) === b.slice(i + 1) || a.slice(i + 1) === b.slice(i)
+                || (a[i] === b[i + 1] && a[i + 1] === b[i] && a.slice(i + 2) === b.slice(i + 2));
+        }
+
+        function smartSearch(items, query) {
+            const words = searchWords(query);
+            if (!words.length) return [];
+            const indexed = items.map(item => {
+                const name = searchWords(item.name);
+                return { item, name, all: [...name, ...searchWords(`${item.category} ${item.desc}`)] };
+            });
+            const find = fuzzy => {
+                const matches = (list, word) => list.some(w => w.includes(word)
+                    || (fuzzy && word.length >= 3 && (oneTypo(word, w) || (word.length >= 4 && oneTypo(word, w.slice(0, word.length))))))
+                    || list.join('').includes(word);
+                const found = indexed.filter(x => words.every(w => matches(x.all, w)));
+                // اللي اسمه مطابق يظهر الأول
+                const rank = x => words.every(w => matches(x.name, w)) ? 0 : 1;
+                return found.sort((a, b) => rank(a) - rank(b)).map(x => x.item);
+            };
+            const exact = find(false);
+            return exact.length ? exact : find(true);
+        }
+
         function renderMenu() {
             const grid = document.getElementById('menu-grid');
             const emptyState = document.getElementById('empty-search');
-            const searchQuery = document.getElementById('search-input').value.trim().toLowerCase();
+            const query = document.getElementById('search-input').value.trim();
 
-            const filtered = menuItems.filter(item => {
-                const matchesCat = activeCategory === "الكل" || item.category === activeCategory;
-                const matchesSearch = item.name.toLowerCase().includes(searchQuery) ||
-                                      (item.desc && item.desc.toLowerCase().includes(searchQuery));
-                return matchesCat && matchesSearch;
-            });
+            let filtered;
+            if (query) {
+                // البحث بيدور في المنيو كله مهما كان القسم المختار
+                filtered = smartSearch(menuItems, query);
+            } else if (activeCategory === POPULAR) {
+                filtered = menuItems.filter(i => i.popular);
+                if (!filtered.length) filtered = menuItems;
+            } else {
+                filtered = menuItems.filter(i => activeCategory === "الكل" || i.category === activeCategory);
+            }
 
             if (filtered.length === 0) {
                 grid.innerHTML = "";
@@ -1731,6 +1808,9 @@ ${itemsText}
                     <td class="p-3.5 text-xs text-gray-500">${esc(item.category)}</td>
                     <td class="p-3.5 font-black text-royal-700 dark:text-amberGold-400">${item.options.length ? item.options.map(o => `${esc(o.label)}: ${o.price}`).join('<br>') : item.price} ج.م</td>
                     <td class="p-3.5">
+                        <button type="button" onclick="toggleItemPopular(${item.id})" title="الأكثر طلباً" aria-pressed="${item.popular}" class="px-2.5 py-1 rounded-full text-xs font-bold ml-1 mb-1" style="${item.popular ? 'background:#FEF3C7;color:#92400E' : 'background:#E5E7EB;color:#4B5563'}">
+                            ${item.popular ? '⭐ الأكثر طلباً' : '☆ عادي'}
+                        </button>
                         <button type="button" onclick="toggleItemAvailability(${item.id})" class="px-2.5 py-1 rounded-full text-xs font-bold transition ${
                             item.available
                             ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
@@ -1782,7 +1862,7 @@ ${itemsText}
             const data = { name, category, price, emoji, desc, options };
             const items = editId
                 ? menuItems.map(i => i.id == editId ? { ...i, ...data } : i)
-                : [...menuItems, { id: Date.now(), ...data, available: true }];
+                : [...menuItems, { id: Date.now(), ...data, available: true, popular: false }];
 
             if (await commitMenu(items, editId ? '✅ تم تعديل الصنف بنجاح' : '✅ تمت إضافة الصنف الجديد للمنيو')) {
                 resetAdminForm();
@@ -1832,6 +1912,11 @@ ${itemsText}
             commitMenu(items, '✅ تم تغيير حالة الصنف');
         }
 
+        function toggleItemPopular(id) {
+            const items = menuItems.map(i => i.id === id ? { ...i, popular: !i.popular } : i);
+            commitMenu(items, '⭐ تم تحديث قائمة الأكثر طلباً');
+        }
+
         function deleteMenuItem(id) {
             const item = menuItems.find(i => i.id === id);
             if (!item || !confirm(`حذف "${item.name}" من المنيو؟`)) return;
@@ -1856,6 +1941,51 @@ ${itemsText}
                 showToast('❌ لم يتم الحفظ: تأكد من الإنترنت وصلاحية الحساب');
                 return false;
             }
+        }
+
+        // ==================== عروض الشريط العلوي ====================
+        function getTicker() {
+            return tickerText;
+        }
+
+        function renderTicker() {
+            const offers = tickerText.split('\n').map(t => t.trim()).filter(Boolean);
+            document.getElementById('ticker-offers').textContent = offers.map(t => `🎉 ${t}\u00a0\u00a0✦\u00a0\u00a0`).join('');
+            // الشريط الأطول بياخد وقت أطول علشان السرعة تفضل مريحة للقراءة
+            document.getElementById('ticker').style.animationDuration = `${28 + Math.round(tickerText.length / 6)}s`;
+        }
+
+        function applyTicker(text) {
+            const changed = text !== tickerText;
+            tickerText = text;
+            writeStore('awlad_elbalad_ticker_v1', text);
+            renderTicker();
+            const input = document.getElementById('ticker-input');
+            if (changed && document.activeElement !== input) input.value = text;
+        }
+
+        async function commitTicker(text, successMsg) {
+            if (!window.cloud || !menuSynced) {
+                showToast('⚠️ لسه بنحمّل البيانات، تأكد من الإنترنت وحاول تاني');
+                return;
+            }
+            try {
+                await window.cloud.save(menuItems, deliveryZones, storeOpen, text);
+                document.getElementById('ticker-input').value = text;
+                showToast(successMsg);
+            } catch (e) {
+                showToast('❌ لم يتم الحفظ: تأكد من الإنترنت وصلاحية الحساب');
+            }
+        }
+
+        function saveTicker() {
+            const text = document.getElementById('ticker-input').value.trim().slice(0, 400);
+            if (!text) return showToast('⚠️ اكتب العرض الأول');
+            commitTicker(text, '📣 العروض ظهرت في الشريط');
+        }
+
+        function clearTicker() {
+            if (!tickerText || confirm('تمسح العروض من الشريط؟')) commitTicker('', '✅ تم مسح العروض');
         }
 
         function renderStoreStatus() {
@@ -1996,12 +2126,12 @@ if (firebaseConfig.apiKey && firebaseConfig.projectId) {
       { includeMetadataChanges: true },
       snap => next(snap.docs.map(d => { const o = d.data({ serverTimestamps: 'estimate' }); return { ...o, id: d.id, time: o.createdAt && o.createdAt.toDate() }; }), snap.metadata.fromCache),
       fail),
-    save: (items, zones, open) => db.setDoc(menuRef, { items, zones, open, updatedAt: db.serverTimestamp() })
+    save: (items, zones, open, ticker = window.getTicker()) => db.setDoc(menuRef, { items, zones, open, ticker, updatedAt: db.serverTimestamp() })
   };
 
   auth.onAuthStateChanged(session, user => window.setAdminState(!!user));
   db.onSnapshot(menuRef, { includeMetadataChanges: true },
-    snap => window.applyCloudMenu(snap.exists() ? snap.data().items : null, !snap.metadata.fromCache, snap.exists() ? snap.data().zones : null, snap.exists() ? snap.data().open : null),
+    snap => window.applyCloudMenu(snap.exists() ? snap.data().items : null, !snap.metadata.fromCache, snap.exists() ? snap.data().zones : null, snap.exists() ? snap.data().open : null, snap.exists() ? snap.data().ticker : null),
     error => console.error('تعذر تحميل المنيو', error));
   if (location.hash === '#admin') window.openAdminSection();
 }
