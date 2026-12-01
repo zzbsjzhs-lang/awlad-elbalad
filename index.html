@@ -703,6 +703,8 @@
                 </div>
             </div>
 
+            <input type="file" id="item-photo-input" accept="image/*" class="hidden">
+
             <!-- جدول إدارة الأصناف -->
             <div class="bg-white dark:bg-darkMode-card rounded-3xl p-5 sm:p-6 border border-amberGold-500/20 dark:border-gray-800 shadow-md">
                 <h4 class="font-black text-base mb-4">
@@ -1004,6 +1006,7 @@
                 .map(i => ({ id: i.id, name: i.name, category: String(i.category || ''), price: Number(i.price),
                     desc: String(i.desc || ''), emoji: String(i.emoji || '🥙'), available: i.available !== false,
                     popular: typeof i.popular === 'boolean' ? i.popular : DEFAULT_POPULAR.includes(i.id),
+                    img: Number.isSafeInteger(i.img) ? i.img : 0,
                     options: (Array.isArray(i.options) ? i.options : [])
                         .filter(o => o && typeof o.label === 'string' && Number(o.price) > 0)
                         .map(o => ({ label: o.label, price: Number(o.price) })) }));
@@ -1372,10 +1375,13 @@
                     ` : ''}
 
                     <div>
+                        ${item.img ? `
+                            <div class="rounded-2xl overflow-hidden mb-4 flex items-center justify-center text-5xl bg-cream-bg dark:bg-gray-800" style="aspect-ratio:4/3" data-img="${item.id}" data-v="${item.img}" data-alt="${esc(item.name)}">${esc(item.emoji || '🥙')}</div>
+                        ` : ''}
                         <div class="flex items-start justify-between gap-3 mb-4">
-                            <div class="w-16 h-16 rounded-2xl bg-gradient-to-br from-cream-bg to-amberGold-100/70 dark:from-gray-800 dark:to-gray-900 flex items-center justify-center text-4xl border border-amberGold-500/20 dark:border-gray-700 shrink-0">
+                            ${item.img ? '' : `<div class="w-16 h-16 rounded-2xl bg-gradient-to-br from-cream-bg to-amberGold-100/70 dark:from-gray-800 dark:to-gray-900 flex items-center justify-center text-4xl border border-amberGold-500/20 dark:border-gray-700 shrink-0">
                                 ${esc(item.emoji || '🥙')}
-                            </div>
+                            </div>`}
                             <div class="text-left">
                                 <span class="inline-block px-2.5 py-0.5 rounded-lg bg-cream-bg dark:bg-gray-800 text-royal-700 dark:text-amberGold-400 text-[11px] font-bold mb-1 border border-amberGold-500/15 dark:border-gray-700">
                                     ${esc(item.category)}
@@ -1420,6 +1426,119 @@
                 </div>
                 `;
             }).join('');
+            showItemImages();
+        }
+
+        // ==================== صور الأصناف ====================
+        const imageRequests = new Map();
+        let imageObserver = null;
+
+        function isPhotoData(data) {
+            return typeof data === 'string' && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(data);
+        }
+
+        // الصورة بتتحمل مرة واحدة وتتحفظ على جهاز الزبون لحد ما الإدارة تغيرها
+        function getItemImage(id, version) {
+            const key = `awlad_elbalad_img_${id}`;
+            const saved = String(readStore(key) || '').split('|');
+            if (saved[0] === String(version) && isPhotoData(saved[1])) return Promise.resolve(saved[1]);
+            if (!window.cloud) return Promise.resolve(null);
+            const request = `${id}_${version}`;
+            if (!imageRequests.has(request)) {
+                imageRequests.set(request, window.cloud.getImage(id).then(photo => {
+                    if (!photo || !isPhotoData(photo.data)) { imageRequests.delete(request); return null; }
+                    if (photo.v === version) writeStore(key, `${version}|${photo.data}`);
+                    else imageRequests.delete(request);
+                    return photo.data;
+                }).catch(() => { imageRequests.delete(request); return null; }));
+            }
+            return imageRequests.get(request);
+        }
+
+        async function fillImage(box) {
+            const data = await getItemImage(Number(box.dataset.img), Number(box.dataset.v));
+            if (!data) return;
+            const img = document.createElement('img');
+            img.src = data;
+            img.alt = box.dataset.alt;
+            img.style.cssText = 'width:100%;height:100%;object-fit:cover';
+            box.replaceChildren(img);
+        }
+
+        // تحميل صور الأصناف اللي ظاهرة على الشاشة بس
+        function showItemImages() {
+            const boxes = document.querySelectorAll('#menu-grid [data-img]');
+            if (imageObserver) imageObserver.disconnect();
+            if (!('IntersectionObserver' in window)) return boxes.forEach(fillImage);
+            imageObserver = new IntersectionObserver(entries => entries.forEach(entry => {
+                if (!entry.isIntersecting) return;
+                imageObserver.unobserve(entry.target);
+                fillImage(entry.target);
+            }), { rootMargin: '300px' });
+            boxes.forEach(box => imageObserver.observe(box));
+        }
+
+        // تصغير الصورة وقصها بمقاس موحد قبل الرفع
+        function compressPhoto(file) {
+            return new Promise((resolve, reject) => {
+                const url = URL.createObjectURL(file);
+                const img = new Image();
+                img.onload = () => {
+                    URL.revokeObjectURL(url);
+                    const canvas = document.createElement('canvas');
+                    let width = 640, quality = 0.75, data = '';
+                    do {
+                        canvas.width = width;
+                        canvas.height = Math.round(width * 3 / 4);
+                        const scale = Math.max(canvas.width / img.naturalWidth, canvas.height / img.naturalHeight);
+                        const w = img.naturalWidth * scale, h = img.naturalHeight * scale;
+                        const ctx = canvas.getContext('2d');
+                        ctx.fillStyle = '#fff';
+                        ctx.fillRect(0, 0, canvas.width, canvas.height);
+                        ctx.drawImage(img, (canvas.width - w) / 2, (canvas.height - h) / 2, w, h);
+                        data = canvas.toDataURL('image/jpeg', quality);
+                        quality -= 0.1;
+                        if (quality < 0.45) { width -= 120; quality = 0.65; }
+                    } while (data.length > 90000 && width >= 280);
+                    resolve(data);
+                };
+                img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('bad image')); };
+                img.src = url;
+            });
+        }
+
+        function pickItemPhoto(id) {
+            const input = document.getElementById('item-photo-input');
+            input.value = '';
+            input.onchange = () => input.files[0] && uploadItemPhoto(id, input.files[0]);
+            input.click();
+        }
+
+        async function uploadItemPhoto(id, file) {
+            if (!window.cloud || !menuSynced) return showToast('⚠️ لسه بنحمّل البيانات، تأكد من الإنترنت وحاول تاني');
+            let data;
+            try {
+                data = await compressPhoto(file);
+            } catch (e) {
+                return showToast('❌ الملف ده مش صورة مدعومة، جرّب صورة JPG');
+            }
+            showToast('⏳ جاري رفع الصورة...');
+            const version = Date.now();
+            try {
+                await window.cloud.setImage(id, { data, v: version });
+            } catch (e) {
+                console.error(e);
+                return showToast('❌ الصورة مترفعتش: تأكد من الإنترنت ونشر قواعد Firestore الجديدة');
+            }
+            writeStore(`awlad_elbalad_img_${id}`, `${version}|${data}`);
+            await commitMenu(menuItems.map(i => i.id === id ? { ...i, img: version } : i), '📷 تم حفظ صورة الصنف');
+        }
+
+        async function removeItemPhoto(id) {
+            if (!confirm('تمسح صورة الصنف ده؟')) return;
+            if (await commitMenu(menuItems.map(i => i.id === id ? { ...i, img: 0 } : i), '✅ تم مسح الصورة')) {
+                window.cloud.deleteImage(id).catch(e => console.error(e));
+            }
         }
 
         // سلة الطلبات
@@ -1825,6 +1944,8 @@ ${itemsText}
                     </td>
                     <td class="p-3.5 text-center">
                         <div class="inline-flex items-center gap-1.5">
+                            <button type="button" onclick="pickItemPhoto(${item.id})" title="صورة الصنف" class="px-3 py-2 rounded-lg text-white text-xs font-black whitespace-nowrap" style="background:${item.img ? '#15803D' : '#1D4ED8'}">${item.img ? '📷 غيّر الصورة' : '📷 أضف صورة'}</button>
+                            ${item.img ? `<button type="button" onclick="removeItemPhoto(${item.id})" title="مسح الصورة" class="px-3 py-2 rounded-lg text-xs font-black whitespace-nowrap" style="background:#FEE2E2;color:#B91C1C">مسح الصورة</button>` : ''}
                             <button type="button" onclick="editMenuItem(${item.id})" title="تعديل" class="p-2 rounded-lg bg-amberGold-100 hover:bg-amberGold-500 text-amberGold-700 hover:text-gray-950 transition">
                                 <i class="fa-solid fa-pen text-xs"></i>
                             </button>
@@ -1929,7 +2050,9 @@ ${itemsText}
 
         function resetDefaultMenu() {
             if (!confirm('هيتم استبدال المنيو الحالي بالقائمة الافتراضية. متأكد؟')) return;
-            commitMenu(cleanItems(DEFAULT_MENU), '🔄 تم استعادة القائمة الافتراضية بنجاح');
+            const photos = new Map(menuItems.map(i => [`${i.id}|${i.name}`, i.img]));
+            const defaults = cleanItems(DEFAULT_MENU).map(i => ({ ...i, img: photos.get(`${i.id}|${i.name}`) || 0 }));
+            commitMenu(defaults, '🔄 تم استعادة القائمة الافتراضية بنجاح');
         }
 
         async function commitZones(zones, successMsg) {
@@ -2122,6 +2245,9 @@ if (firebaseConfig.apiKey && firebaseConfig.projectId) {
   window.cloud = {
     login: (email, password) => auth.signInWithEmailAndPassword(session, email, password),
     logout: () => auth.signOut(session),
+    getImage: id => db.getDoc(db.doc(store, 'images', String(id))).then(d => d.exists() ? d.data() : null),
+    setImage: (id, photo) => db.setDoc(db.doc(store, 'images', String(id)), photo),
+    deleteImage: id => db.deleteDoc(db.doc(store, 'images', String(id))),
     newOrderId: () => db.doc(db.collection(store, 'orders')).id,
     addOrder: (id, data) => db.setDoc(db.doc(store, 'orders', id), { ...data, status: 'new', createdAt: db.serverTimestamp() }),
     setOrderStatus: (id, status) => db.updateDoc(db.doc(store, 'orders', id), { status }),

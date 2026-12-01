@@ -1,0 +1,53 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ده الـ User UID بتاع حساب الإدارة
+    function isAdmin() {
+      return request.auth != null && request.auth.uid == '90QRiOio5zQM5knqwcBSis40XZH3';
+    }
+
+    match /site/menu {
+      allow read: if true;
+      allow create, update: if isAdmin()
+        && request.resource.data.items is list
+        && request.resource.data.items.size() <= 300;
+    }
+
+    // صور الأصناف: الكل يشوفها، والإدارة بس ترفع وتمسح
+    match /images/{itemId} {
+      allow get: if true;
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasOnly(['data', 'v'])
+        && request.resource.data.data is string
+        && request.resource.data.data.size() <= 120000
+        && request.resource.data.v is int;
+      allow delete: if isAdmin();
+    }
+
+    match /orders/{orderId} {
+      // الزبون يقدر يبعت طلب جديد بس، وميقدرش يقرأ أي طلبات
+      allow create: if request.resource.data.keys().hasOnly(
+          ['name', 'phone', 'zone', 'address', 'notes', 'items', 'itemsTotal', 'fee', 'total', 'status', 'createdAt'])
+        && request.resource.data.keys().hasAll(
+          ['name', 'phone', 'zone', 'address', 'notes', 'items', 'itemsTotal', 'fee', 'total', 'status', 'createdAt'])
+        && request.resource.data.name is string && request.resource.data.name.size() <= 60
+        && request.resource.data.phone is string && request.resource.data.phone.matches('01[0125][0-9]{8}')
+        && request.resource.data.zone is string && request.resource.data.zone.size() <= 80
+        && request.resource.data.address is string && request.resource.data.address.size() <= 300
+        && request.resource.data.notes is string && request.resource.data.notes.size() <= 300
+        && request.resource.data.items is list
+        && request.resource.data.items.size() >= 1 && request.resource.data.items.size() <= 100
+        && request.resource.data.itemsTotal is number && request.resource.data.itemsTotal >= 0
+        && request.resource.data.fee is number && request.resource.data.fee >= 0
+        && request.resource.data.total is number && request.resource.data.total >= 0
+        && request.resource.data.status == 'new'
+        && request.resource.data.createdAt == request.time;
+
+      // الإدارة بس تشوف الطلبات وتغير حالتها
+      allow read: if isAdmin();
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+        && request.resource.data.status in ['new', 'done', 'cancelled'];
+    }
+  }
+}
